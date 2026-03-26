@@ -40,8 +40,15 @@ class GPT2ModelParallel(GPT2ModelCustom):
         '''
 
         # BEGIN_HW5_2_3
-        pipe = None
-        raise NotImplementedError("Pipeline Parallel Not Implemented Yet")
+        self.pipeline_parallel = True
+        pipe = []
+
+        for enc_block in self.h:
+            block_device = _retrieve_device(enc_block)
+            pipe.append(enc_block)
+            pipe.append(WithDevice( ExtractFirstItem(), block_device))
+
+        pipe = Pipe(nn.Sequential(*pipe), split_size=split_size)
         # END_HW5_2_3
         self.h_pp = pipe
 

@@ -143,9 +143,10 @@ def train(model, optimizer, examples, batch_size, collate_fn, desc, rank=0, aver
             Just few lines of code. Think simply.
         '''
         # BEGIN_HW5
-        raise NotImplementedError("Data Parallel Not Implemented Yet")
-        # END_HW5
+        if average_gradients_fn is not None:
+            average_gradients_fn(model)
         optimizer.step()
+        # END_HW5
         batch_time = time.time() - t0
         tokens = np.prod(batch['input_ids'].shape)
         tokens_per_sec.append(tokens / batch_time)

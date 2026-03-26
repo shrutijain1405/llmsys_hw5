@@ -26,7 +26,22 @@ def _clock_cycles(num_batches: int, num_partitions: int) -> Iterable[List[Tuple[
     This function should yield schedules for each clock cycle.
     '''
     # BEGIN_HW5_2_1
-    raise NotImplementedError("Schedule Generation Not Implemented Yet")
+    k = num_batches + num_partitions - 1
+    done = set()
+
+    for cycle in range(k):
+        
+        schedule = []
+        for i in range(num_batches):
+            for j in range(num_partitions):
+                if( (i, j) in done ):
+                    continue
+                if i + j <= cycle:
+                    done.add((i, j))
+                    schedule.append((i, j))
+                    break
+
+        yield schedule
     # END_HW5_2_1
 
 class Pipe(nn.Module):
@@ -53,7 +68,14 @@ class Pipe(nn.Module):
         Please note that you should put the result on the last device. Putting the result on the same device as input x will lead to pipeline parallel training failing.
         '''
         # BEGIN_HW5_2_2
-        raise NotImplementedError("Pipeline Parallel Not Implemented Yet")
+        device = self.devices[-1]
+        microbatches = list(torch.split(x, self.split_size))
+        sequences = _clock_cycles(len(microbatches), len(self.partitions))
+
+        for schedule in sequences:
+            self.compute(microbatches, schedule)
+
+        return torch.cat(microbatches).to(device)
         # END_HW5_2_2
 
     def compute(self, batches, schedule: List[Tuple[int, int]]) -> None:
@@ -69,6 +91,17 @@ class Pipe(nn.Module):
         devices = self.devices
 
         # BEGIN_HW5_2_2
-        raise NotImplementedError("Pipeline Parallel Not Implemented Yet")
+        for s in schedule:
+            mbatch = batches[s[0]]
+            part_idx = s[1]
+
+            our_task = Task(lambda p = part_idx, m=mbatch: partitions[p](m.to(devices[p])))
+            self.in_queues[part_idx].put(our_task)
+        
+        for s in schedule:
+            part_idx = s[1]
+            status, res = self.out_queues[part_idx].get()
+            if status:
+                batches[s[0]] = res[1]
         # END_HW5_2_2
 
